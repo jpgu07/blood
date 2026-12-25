@@ -1,0 +1,30 @@
+#!/bin/bash
+# Starts and stops this checkout's own Postgres and Redis in Docker.
+# Ports and names come from the checkout's path, so several worktrees can run side by side.
+# Usage: bin/services up|down|reset|env     eval "$(bin/services env)" sets DATABASE_URL and REDIS_URL
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+n=$(( $(printf %s "$root" | cksum | cut -d' ' -f1) % 5000 ))
+pg=blood-pg-$n redis=blood-redis-$n pg_port=$((20000 + n)) redis_port=$((25000 + n))
+
+down() { docker rm -fv "$pg" "$redis" >/dev/null 2>&1 || true; }
+up() {
+  docker start "$pg" >/dev/null 2>&1 || docker run -d --name "$pg" -p "127.0.0.1:$pg_port:5432" \
+    -e POSTGRES_USER=blood -e POSTGRES_PASSWORD=blood -e POSTGRES_DB=blood postgres:17 >/dev/null
+  docker start "$redis" >/dev/null 2>&1 || docker run -d --name "$redis" -p "127.0.0.1:$redis_port:6379" \
+    redis:7-alpine >/dev/null
+  for _ in $(seq 60); do
+    # Over TCP, because the image's setup server only answers on its socket.
+    docker exec "$pg" pg_isready -q -h 127.0.0.1 -U blood && docker exec "$redis" redis-cli ping >/dev/null && return
+    sleep 0.5
+  done
+  echo "Postgres or Redis didn't start; see: docker logs $pg" >&2; exit 1
+}
+
+case "${1:-}" in
+  up) up ;;
+  down) down ;;
+  reset) down; up ;;
+  env) echo "export DATABASE_URL=postgres://blood:blood@127.0.0.1:$pg_port/blood REDIS_URL=redis://127.0.0.1:$redis_port" ;;
+  *) echo "usage: bin/services up|down|reset|env" >&2; exit 2 ;;
+esac

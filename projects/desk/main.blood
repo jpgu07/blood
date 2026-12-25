@@ -1,0 +1,4 @@
+namespace desk
+
+/// Placeholder until Desk is built.
+pub fn main() {}

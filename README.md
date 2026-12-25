@@ -4,6 +4,14 @@ A monorepo for projects written in [Blood](https://github.com/anomalyco/blood), 
 
 Blood's crypto and TLS are unaudited, so nothing here is meant for production secrets or traffic.
 
+## Projects
+
+- [`pulse`](projects/pulse/SPEC.md): a web framework. The spec is ready, the code isn't written yet
+- `pulse-metrics`: a Prometheus plugin for it
+- `desk`: a task tracker built with it
+
+`bin/services up` starts a Postgres and a Redis in Docker for this checkout, and `eval "$(bin/services env)"` sets their URLs.
+
 ## Add a project
 
 ```sh
